@@ -76,6 +76,7 @@ urlpatterns = [
     path("auth/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("auth/me/", views.CurrentUserView.as_view(), name="current-user"),
     path("auth/change-password/", views.ChangePasswordView.as_view(), name="change-password"),
+    path("dashboard/", views.DashboardStatsView.as_view(), name="dashboard-stats"),
     path("maintenance-logs/export/", export_maintenance_logs, name="maintenance-log-export"),
     path("", include(router.urls)),
 ]
