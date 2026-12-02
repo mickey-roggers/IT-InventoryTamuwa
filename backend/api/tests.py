@@ -64,6 +64,10 @@ class ExtendedApiTests(TestCase):
 
     def test_current_user_can_update_profile_and_change_password(self):
         self.client.force_authenticate(self.viewer)
+        current = self.client.get("/api/auth/me/")
+        self.assertEqual(current.status_code, 200, current.data)
+        self.assertEqual(current.data["username"], self.viewer.username)
+
         updated = self.client.patch(
             "/api/auth/me/",
             {
@@ -85,6 +89,20 @@ class ExtendedApiTests(TestCase):
         self.assertEqual(changed.status_code, 200, changed.data)
         self.viewer.refresh_from_db()
         self.assertTrue(self.viewer.check_password("AnotherStrongPass456!"))
+
+    def test_api_login_returns_jwt_tokens(self):
+        response = self.client.post(
+            "/api/auth/login/",
+            {"username": "api-viewer", "password": "ViewerPass123!"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertIn("access", response.data)
+        self.assertIn("refresh", response.data)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
+        current = self.client.get("/api/auth/me/")
+        self.assertEqual(current.status_code, 200, current.data)
+        self.assertEqual(current.data["username"], "api-viewer")
 
     def test_asset_quantities_report_status_totals(self):
         category = Category.objects.create(name="Laptop", short_code="LAP")

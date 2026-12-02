@@ -19,6 +19,9 @@ Available Endpoints:
     - /api/users/ - User management (read-only)
     - /api/user-profiles/ - User profile management
     - /api/dashboard/ - Dashboard statistics
+    - /api/auth/login/ - Obtain authentication tokens
+    - /api/auth/refresh/ - Refresh an access token
+    - /api/auth/me/ - Read or update the current user profile
 """
 
 from django.urls import path, include
@@ -69,6 +72,10 @@ router.register(r'asset-link-history', views.AssetLinkHistoryViewSet, basename='
 
 # API URL patterns
 urlpatterns = [
+    path("auth/login/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
+    path("auth/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
+    path("auth/me/", views.CurrentUserView.as_view(), name="current-user"),
+    path("auth/change-password/", views.ChangePasswordView.as_view(), name="change-password"),
     path("maintenance-logs/export/", export_maintenance_logs, name="maintenance-log-export"),
     path("", include(router.urls)),
 ]
