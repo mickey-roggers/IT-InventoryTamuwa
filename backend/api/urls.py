@@ -25,6 +25,7 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from . import views
+from maintenance.api import export_maintenance_logs
 
 # Create a router and register our viewsets
 router = DefaultRouter()
@@ -68,12 +69,5 @@ router.register(r'asset-link-history', views.AssetLinkHistoryViewSet, basename='
 
 # API URL patterns
 urlpatterns = [
+    path("maintenance-logs/export/", export_maintenance_logs, name="maintenance-log-export"),
     path("", include(router.urls)),
-    path("dashboard/", views.DashboardStatsView.as_view(), name="dashboard-stats"),
-    path("asset-quantities/", views.AssetQuantitiesView.as_view(), name="asset-quantities"),
-    path("system-alerts/", views.SystemAlertsView.as_view(), name="system-alerts"),
-    path('auth/login/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
-    path('auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
-    path('auth/me/', views.CurrentUserView.as_view(), name='current-user'),
-    path('auth/change-password/', views.ChangePasswordView.as_view(), name='change-password'),
-]

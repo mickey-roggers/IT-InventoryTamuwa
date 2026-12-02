@@ -17,6 +17,7 @@ export default function MaintenancePage() {
   const { data: issues } = useSWR<Paginated<Issue> | Issue[]>("issues/?page_size=200", apiFetch)
   return <ResourcePage<MaintenanceLog> eyebrow="Service desk" title="Maintenance" description="Track faults, repairs, costs, and equipment return-to-service." endpoint="maintenance-logs/" searchPlaceholder="Search maintenance records…" emptyMessage="No maintenance work has been recorded."
     rowHref={(item) => `/maintenance/${item.id}`}
+    exportUrl="maintenance-logs/export/"
     filters={[{ name: "status", label: "Statuses", options: ["Open", "Closed"].map((value) => ({ label: value, value })) }, { name: "performed_by", label: "Technicians", options: unpackResults(technicians).map((item) => ({ label: `${item.technician_name} · ${item.company_name}`, value: String(item.id) })) }, { name: "issue", label: "Issues", options: unpackResults(issues).map((item) => ({ label: item.title, value: String(item.id) })) }]}
     ordering={[{ label: "Newest", value: "-timestamp" }, { label: "Oldest", value: "timestamp" }, { label: "Reported date", value: "-date_reported" }, { label: "Repair cost", value: "-cost_of_repair" }]}
     create={{ title: "Maintenance report", description: "Open a maintenance record for an asset.", buttonLabel: "Log maintenance", adminOnly: true, fields: [
@@ -43,4 +44,3 @@ export default function MaintenancePage() {
       { label: "Status", render: (item) => <StatusBadge value={item.maintenance_status} /> },
     ]} />
 }
-
