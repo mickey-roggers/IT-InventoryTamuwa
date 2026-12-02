@@ -71,3 +71,4 @@ router.register(r'asset-link-history', views.AssetLinkHistoryViewSet, basename='
 urlpatterns = [
     path("maintenance-logs/export/", export_maintenance_logs, name="maintenance-log-export"),
     path("", include(router.urls)),
+]
