@@ -15,7 +15,6 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.decorators import action
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from django.core.exceptions import ValidationError as DjangoValidationError
 from django.contrib.auth import password_validation
 from django.db import transaction
 from django.db.models import Count, F, Q
@@ -106,92 +105,6 @@ def is_admin_user(user):
     return bool(user and user.is_authenticated and (
         user.is_staff or user.is_superuser or role in ("admin", "super_admin")
     ))
-
-
-class CurrentUserUpdateSerializer(serializers.Serializer):
-    first_name = serializers.CharField(required=False, allow_blank=True)
-    last_name = serializers.CharField(required=False, allow_blank=True)
-    email = serializers.EmailField(required=False, allow_blank=True)
-    department_id = serializers.PrimaryKeyRelatedField(
-        source="profile.department", queryset=Department.objects.all(),
-        required=False, allow_null=True,
-    )
-    phone_number = serializers.CharField(
-        source="profile.phone_number", required=False, allow_blank=True,
-    )
-    employee_id = serializers.CharField(
-        source="profile.employee_id", required=False, allow_blank=True, allow_null=True,
-    )
-
-    def validate(self, attrs):
-        profile_values = attrs.get("profile", {})
-        employee_id = profile_values.get("employee_id")
-        if employee_id:
-            profiles = UserProfile.objects.filter(employee_id=employee_id)
-            if self.instance:
-                profiles = profiles.exclude(user=self.instance)
-            if profiles.exists():
-                raise serializers.ValidationError(
-                    {"employee_id": "This employee ID is already in use."}
-                )
-        return attrs
-
-
-class CurrentUserView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get(self, request):
-        UserProfile.objects.get_or_create(user=request.user)
-        return Response(UserSerializer(request.user).data)
-
-    def patch(self, request):
-        serializer = CurrentUserUpdateSerializer(
-            request.user, data=request.data, partial=True
-        )
-        serializer.is_valid(raise_exception=True)
-        values = serializer.validated_data
-        profile_values = values.pop("profile", {})
-
-        for field, value in values.items():
-            setattr(request.user, field, value)
-        if values:
-            request.user.save(update_fields=list(values))
-
-        if profile_values:
-            profile, _ = UserProfile.objects.get_or_create(user=request.user)
-            for field, value in profile_values.items():
-                setattr(profile, field, value or None if field == "employee_id" else value)
-            profile.save()
-
-        return Response(UserSerializer(request.user).data)
-
-
-class ChangePasswordView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
-
-    def post(self, request):
-        current_password = request.data.get("current_password")
-        new_password = request.data.get("new_password")
-        profile, _ = UserProfile.objects.get_or_create(user=request.user)
-
-        if not profile.needs_password_change() and not request.user.check_password(current_password or ""):
-            raise ValidationError({"current_password": "Current password is incorrect."})
-        if not isinstance(new_password, str) or not new_password:
-            raise ValidationError({"new_password": "A new password is required."})
-        try:
-            password_validation.validate_password(new_password, user=request.user)
-        except DjangoValidationError as exc:
-            raise ValidationError({"new_password": exc.messages}) from exc
-
-        request.user.set_password(new_password)
-        request.user.save(update_fields=["password"])
-        profile.must_change_password = False
-        profile.is_first_login = False
-        profile.password_changed_at = timezone.now()
-        profile.save(update_fields=[
-            "must_change_password", "is_first_login", "password_changed_at", "updated_at",
-        ])
-        return Response({"detail": "Password changed successfully."})
 
 
 # ============================================================================

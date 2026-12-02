@@ -22,6 +22,7 @@ Available Endpoints:
     - /api/auth/login/ - Obtain authentication tokens
     - /api/auth/refresh/ - Refresh an access token
     - /api/auth/me/ - Read or update the current user profile
+    - /api/system-alerts/ - System alert summary
 """
 
 from django.urls import path, include
@@ -77,6 +78,7 @@ urlpatterns = [
     path("auth/me/", views.CurrentUserView.as_view(), name="current-user"),
     path("auth/change-password/", views.ChangePasswordView.as_view(), name="change-password"),
     path("dashboard/", views.DashboardStatsView.as_view(), name="dashboard-stats"),
+    path("system-alerts/", views.SystemAlertsView.as_view(), name="system-alerts"),
     path("maintenance-logs/export/", export_maintenance_logs, name="maintenance-log-export"),
     path("", include(router.urls)),
 ]
