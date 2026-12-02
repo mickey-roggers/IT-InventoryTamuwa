@@ -10,7 +10,6 @@ import { useAuth } from "@/components/providers/auth-provider"
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/tailwind/button"
 import { Input } from "@/components/tailwind/input"
-import { Modal } from "@/components/modal"
 import { apiErrorMessage, apiFetch, unpackResults } from "@/lib/api"
 import { assetDisplayName, formatCurrency, formatDate } from "@/lib/format"
 import type { Asset, Category, Department, Paginated, Person, Requisition, StatusOption } from "@/lib/types"
@@ -73,17 +72,15 @@ function EditableAssignee({ asset, people, canEdit, onSaved }: { asset: Asset; p
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState(initialValue)
   const [saving, setSaving] = useState(false)
-  const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState("")
 
   function cancel() {
     setValue(initialValue)
     setError("")
     setEditing(false)
-    setConfirming(false)
   }
 
-  async function save(syncLinkedOwnership: boolean) {
+  async function save() {
     const selected = people.find((person) => String(person.id) === value)
     setSaving(true)
     setError("")
@@ -93,11 +90,9 @@ function EditableAssignee({ asset, people, canEdit, onSaved }: { asset: Asset; p
         body: JSON.stringify({
           assigned_to_id: selected?.id ?? null,
           department_id: selected?.department ?? null,
-          sync_linked_ownership: syncLinkedOwnership,
         }),
       })
       setEditing(false)
-      setConfirming(false)
       onSaved()
     } catch (caught) {
       setError(apiErrorMessage(caught))
@@ -111,8 +106,7 @@ function EditableAssignee({ asset, people, canEdit, onSaved }: { asset: Asset; p
       setEditing(false)
       return
     }
-    if (asset.linked_asset_count > 0) setConfirming(true)
-    else void save(false)
+    void save()
   }
 
   if (!canEdit) {
@@ -150,15 +144,6 @@ function EditableAssignee({ asset, people, canEdit, onSaved }: { asset: Asset; p
           <span className="mt-0.5 block text-xs text-muted-foreground">{asset.department?.name || "No department"}</span>
         </button>
       )}
-      <Modal
-        open={confirming}
-        onClose={() => { if (!saving) setConfirming(false) }}
-        title="Change ownership of linked assets?"
-        description={`${assetDisplayName(asset)} is connected to ${asset.linked_asset_count} other asset${asset.linked_asset_count === 1 ? "" : "s"}. Choose whether this ownership change should follow the whole chain.`}
-        footer={<><Button type="button" variant="outline" disabled={saving} onClick={() => setConfirming(false)}>Cancel</Button><Button type="button" variant="outline" disabled={saving} onClick={() => void save(false)}>This asset only</Button><Button type="button" disabled={saving} onClick={() => void save(true)}>{saving && <Loader2 className="animate-spin" />}All linked assets</Button></>}
-      >
-        <p className="text-sm text-muted-foreground">The selected person and their department will be applied. Assignment history will be kept for every changed asset.</p>
-      </Modal>
     </div>
   )
 }

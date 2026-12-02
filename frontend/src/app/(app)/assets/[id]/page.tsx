@@ -219,6 +219,7 @@ export default function AssetDetailPage() {
         label: item.full_name,
         value: String(item.id),
       })),
+      helpText: "Linked assets inherit this ownership automatically. Assets under maintenance keep their maintenance status.",
     },
     {
       name: "department_id",
@@ -231,13 +232,6 @@ export default function AssetDetailPage() {
         value: String(item.id),
       })),
     },
-    ...(asset.linked_asset_count > 0 ? [{
-      name: "sync_linked_ownership",
-      label: "Change ownership for all linked assets",
-      type: "checkbox" as const,
-      defaultValue: false,
-      helpText: `Apply the selected person and department to all ${asset.linked_asset_count} connected asset${asset.linked_asset_count === 1 ? "" : "s"}.`,
-    }] : []),
     {
       name: "purchase_date",
       label: "Purchase date",

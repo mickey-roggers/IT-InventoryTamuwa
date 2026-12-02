@@ -319,21 +319,24 @@ class ExtendedApiTests(TestCase):
         self.assertEqual(item.quantity, 1)
         self.assertFalse(item.is_processed)
 
-    def test_asset_ownership_can_be_copied_to_the_full_linked_chain(self):
+    def test_assignment_propagates_through_linked_assets_and_preserves_maintenance(self):
         category = Category.objects.create(name="Linked laptop", short_code="LLP")
         available = StatusOption.objects.create(name="Available")
+        maintenance = StatusOption.objects.create(name="Under Maintenance")
         StatusOption.objects.create(name="In Use")
         person = Person.objects.create(first_name="Amina", last_name="Otieno", department=self.department)
         assets = [
             Asset.objects.create(
                 asset_id=f"LLP-00{index}", category=category,
                 model_description=f"Linked laptop {index}", serial_number=f"LLP-SER-{index}",
-                status=available, created_by=self.admin, updated_by=self.admin,
+                status=maintenance if index == 3 else available,
+                created_by=self.admin, updated_by=self.admin,
             )
-            for index in range(1, 3)
+            for index in range(1, 4)
         ]
-        AssetLink.objects.create(asset=assets[0], linked_asset=assets[1], created_by=self.admin)
-        AssetLink.objects.create(asset=assets[1], linked_asset=assets[0], created_by=self.admin)
+        for left, right in zip(assets, assets[1:]):
+            AssetLink.objects.create(asset=left, linked_asset=right, created_by=self.admin)
+            AssetLink.objects.create(asset=right, linked_asset=left, created_by=self.admin)
         self.client.force_authenticate(self.admin)
 
         response = self.client.patch(
@@ -341,17 +344,17 @@ class ExtendedApiTests(TestCase):
             {
                 "assigned_to_id": person.pk,
                 "department_id": self.department.pk,
-                "sync_linked_ownership": True,
             },
             format="json",
         )
 
         self.assertEqual(response.status_code, 200, response.data)
-        for asset in assets:
+        for index, asset in enumerate(assets):
             asset.refresh_from_db()
             self.assertEqual(asset.assigned_to, person)
             self.assertEqual(asset.department, self.department)
-            self.assertEqual(asset.status.name, "In Use")
+            expected_status = "Under Maintenance" if index == 2 else "In Use"
+            self.assertEqual(asset.status.name, expected_status)
             self.assertTrue(AssignmentHistory.objects.filter(asset=asset, person=person).exists())
 
     def test_requisition_creation_accepts_multiple_items(self):

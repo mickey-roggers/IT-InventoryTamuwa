@@ -289,6 +289,10 @@ def asset_update(request, pk):
         form = AssetForm(request.POST, request.FILES, instance=asset)
         if form.is_valid():
             asset = form.save(commit=False)
+            ownership_changed = (
+                asset.assigned_to_id != old_person_id
+                or asset.department_id != old_department_id
+            )
             asset.updated_by = request.user
             try:
                 asset.save()
@@ -300,6 +304,9 @@ def asset_update(request, pk):
             
             # Track assignment change (auto previous owner)
             _track_assignment_change(asset, old_person_id, old_department_id)
+            if ownership_changed:
+                from .linking import synchronize_chain_ownership
+                synchronize_chain_ownership(asset, updated_by=request.user)
 
             messages.success(request, f'Asset {asset.asset_id} updated successfully!')
             return redirect('assets:detail', pk=asset.pk)

@@ -272,6 +272,22 @@ class AssetLinkChainTest(TestCase):
         self.missing = make_status("Missing")
         self.person = make_person("Jane", "Owner")
 
+    def test_linking_maintenance_asset_inherits_connected_owner_without_changing_status(self):
+        owned = make_asset(
+            "LAP-OWNED", status=self.in_use, assigned_to=self.person, user=self.user
+        )
+        maintenance = make_asset(
+            "CHG-MAINT", status=make_status("Under Maintenance"), user=self.user
+        )
+        create_bidirectional_link(owned, maintenance, created_by=self.user)
+
+        conflicts = synchronize_healthy_chain(owned, updated_by=self.user)
+
+        self.assertEqual(conflicts, [])
+        maintenance.refresh_from_db()
+        self.assertEqual(maintenance.assigned_to, self.person)
+        self.assertEqual(maintenance.status.name, "Under Maintenance")
+
     def test_unavailable_component_pauses_chain_and_replacement_can_be_used(self):
         phone = make_asset(
             "PHN-CHAIN", status=self.in_use, assigned_to=self.person, user=self.user

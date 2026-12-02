@@ -277,8 +277,15 @@ class AssetViewSet(viewsets.ModelViewSet):
 
     @transaction.atomic
     def perform_update(self, serializer):
+        previous_person_id = serializer.instance.assigned_to_id
+        previous_department_id = serializer.instance.department_id
+        force_sync = serializer.validated_data.get("sync_linked_ownership", False)
         asset = serializer.save(updated_by=self.request.user)
-        if getattr(asset, "_sync_linked_ownership", False):
+        ownership_changed = (
+            asset.assigned_to_id != previous_person_id
+            or asset.department_id != previous_department_id
+        )
+        if ownership_changed or force_sync:
             synchronize_chain_ownership(asset, updated_by=self.request.user)
 
     def perform_destroy(self, instance):

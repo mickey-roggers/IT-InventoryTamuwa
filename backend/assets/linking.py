@@ -76,16 +76,17 @@ def create_bidirectional_link(asset, linked_asset, *, notes="", created_by=None)
 
 
 def synchronize_healthy_chain(trigger_asset, *, updated_by=None):
-    """Apply one assignment and In Use state to the trigger's healthy chain.
+    """Apply one ownership across the full chain and In Use to its healthy section.
 
-    Unavailable nodes are boundaries and are never updated. A non-empty return
-    value contains conflicting assignee names and means no synchronization was
-    performed.
+    Blocked nodes keep their status, but remain part of the ownership chain. A
+    non-empty return value contains conflicting assignee names and means no
+    synchronization was performed.
     """
-    chain_ids = get_chain_ids(trigger_asset, include_blocked=False)
+    chain_ids = get_chain_ids(trigger_asset, include_blocked=True)
     if not chain_ids:
         return []
 
+    healthy_chain_ids = get_chain_ids(trigger_asset, include_blocked=False)
     assets = list(
         Asset.objects.filter(pk__in=chain_ids, is_deleted=False)
         .select_related("assigned_to", "department", "status")
@@ -105,19 +106,25 @@ def synchronize_healthy_chain(trigger_asset, *, updated_by=None):
         return []
 
     in_use = StatusOption.objects.filter(name="In Use").first()
-    if not in_use:
-        return []
+    for item in assets:
+        ownership_changed = (
+            item.assigned_to_id != source.assigned_to_id
+            or item.department_id != source.department_id
+        )
+        status_changed = (
+            in_use
+            and item.pk in healthy_chain_ids
+            and item.status_id != in_use.pk
+        )
+        if not ownership_changed and not status_changed:
+            continue
 
-    updates = {
-        "department_id": source.department_id,
-        "status_id": in_use.pk,
-        "updated_at": timezone.now(),
-    }
-    if source.assigned_to_id:
-        updates["assigned_to_id"] = source.assigned_to_id
-    if updated_by:
-        updates["updated_by_id"] = updated_by.pk
-    Asset.objects.filter(pk__in=chain_ids).update(**updates)
+        item.assigned_to_id = source.assigned_to_id
+        item.department_id = source.department_id
+        if status_changed:
+            item.status = in_use
+        item.updated_by = updated_by
+        item.save()
     return []
 
 
